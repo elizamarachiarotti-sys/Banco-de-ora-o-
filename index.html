@@ -1,0 +1,1379 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BANCO DE ORAÇÃO — Mobile</title>
+  <meta name="theme-color" content="#1B3B2B" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --verde-profundo: #1B3B2B;
+      --verde-oliva: #4A634E;
+      --bege-claro: #F4F0E6;
+      --off-white: #FAF9F6;
+      --dourado: #C5A059;
+    }
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--off-white);
+      color: var(--verde-profundo);
+      -webkit-tap-highlight-color: transparent;
+      scroll-behavior: smooth;
+    }
+    .font-serif {
+      font-family: 'Lora', Georgia, serif;
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #ddd !important;
+        break-inside: avoid;
+      }
+      main { padding: 0 !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#FAF9F6] text-[#1B3B2B] min-h-screen flex flex-col">
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-[90] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-sm w-full border border-[#E5DEC9] shadow-xl">
+      <h3 id="confirm-title" class="font-serif text-xl font-semibold text-[#1B3B2B]">Confirmar</h3>
+      <p id="confirm-message" class="text-sm text-[#4A634E] mt-2 leading-relaxed"></p>
+      <div class="mt-6 flex gap-3">
+        <button id="confirm-cancel" class="flex-1 py-3 rounded-2xl bg-[#F4F0E6] text-[#1B3B2B] text-sm font-medium active:scale-[0.98] transition">Cancelar</button>
+        <button id="confirm-ok" class="flex-1 py-3 rounded-2xl bg-red-700 text-white text-sm font-medium active:scale-[0.98] transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timer Confirmation Modal -->
+  <div id="timer-modal" class="no-print hidden fixed inset-0 z-[90] bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-sm w-full border border-[#E5DEC9] shadow-xl">
+      <h3 class="font-serif text-xl font-semibold text-[#1B3B2B]">Confirmar Depósito</h3>
+      <p class="text-sm text-[#4A634E] mt-1">Tempo registrado: <strong id="timer-modal-time" class="text-[#1B3B2B]">00:00:00</strong></p>
+      <div class="mt-4 space-y-3">
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Categoria</label>
+          <select id="timer-modal-category" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A634E]"></select>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Observação pessoal (opcional)</label>
+          <textarea id="timer-modal-note" rows="2" placeholder="Motivo ou gratidão..." class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A634E]"></textarea>
+        </div>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button onclick="closeTimerModal()" class="flex-1 py-3 rounded-2xl bg-[#F4F0E6] text-[#1B3B2B] text-sm font-medium">Continuar</button>
+        <button onclick="confirmTimerDeposit()" class="flex-1 py-3 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] text-sm font-medium">Depositar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Deposit Modal -->
+  <div id="edit-modal" class="no-print hidden fixed inset-0 z-[90] bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-sm w-full border border-[#E5DEC9] shadow-xl">
+      <h3 class="font-serif text-xl font-semibold text-[#1B3B2B]">Editar Depósito</h3>
+      <p class="text-xs text-[#6B826E] mt-1">Toda alteração é salva no histórico de auditoria.</p>
+      <input type="hidden" id="edit-dep-id" />
+      <div class="mt-4 space-y-3">
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Duração (minutos)</label>
+          <input id="edit-dep-minutes" type="number" min="1" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Categoria</label>
+          <select id="edit-dep-category" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm"></select>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Observação</label>
+          <input id="edit-dep-note" type="text" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm" />
+        </div>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button onclick="closeEditModal()" class="flex-1 py-3 rounded-2xl bg-[#F4F0E6] text-[#1B3B2B] text-sm font-medium">Cancelar</button>
+        <button onclick="saveEditedDeposit()" class="flex-1 py-3 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] text-sm font-medium">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Free Balance Adjustment Modal (Saldo Livre) -->
+  <div id="balance-modal" class="no-print hidden fixed inset-0 z-[90] bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-sm w-full border border-[#E5DEC9] shadow-xl">
+      <h3 class="font-serif text-xl font-semibold text-[#1B3B2B]">Ajustar Saldo Livremente</h3>
+      <p class="text-xs text-[#6B826E] mt-1">Defina o saldo que desejar sem limitações, ou limpe o histórico de teste para começar do zero.</p>
+      <div class="mt-4 grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Horas</label>
+          <input id="free-bal-hours" type="number" min="0" value="0" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-base font-medium" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Minutos</label>
+          <input id="free-bal-minutes" type="number" min="0" max="59" value="0" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-base font-medium" />
+        </div>
+      </div>
+      <button onclick="applyFreeBalance()" class="mt-4 w-full py-3.5 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] text-sm font-semibold active:scale-[0.98] transition">
+        Definir este Saldo Agora
+      </button>
+      <button onclick="clearAccountHistory()" class="mt-2 w-full py-3 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs font-semibold active:scale-[0.98] transition">
+        Zerar / Limpar Histórico de Teste
+      </button>
+      <button onclick="closeBalanceModal()" class="mt-2 w-full py-2.5 rounded-2xl bg-[#F4F0E6] text-[#4A634E] text-xs font-medium">
+        Cancelar
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Mobile App Bar -->
+  <header class="no-print sticky top-0 z-30 bg-[#1B3B2B] text-[#FAF9F6] px-4 py-3.5 shadow-sm">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#C5A059]/20 border border-[#C5A059]/40 flex items-center justify-center">
+          <svg class="w-5 h-5 text-[#C5A059]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-sm font-semibold tracking-wider leading-tight">BANCO DE ORAÇÃO</h1>
+          <p id="header-account-badge" class="text-[10px] font-mono text-[#C5A059] tracking-wider">BO-000001</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="mini-audio-btn" onclick="toggleAudioPlay()" class="hidden px-2.5 py-1 rounded-full bg-[#C5A059]/20 border border-[#C5A059]/50 text-[10px] font-medium text-[#C5A059] flex items-center gap-1" title="Fundo Musical">
+          <span>♪</span>
+          <span id="mini-audio-label">Ativo</span>
+        </button>
+        <span id="header-timer-dot" class="hidden w-2.5 h-2.5 rounded-full bg-[#C5A059] animate-pulse" title="Cronômetro em andamento"></span>
+        <button onclick="switchTab('more'); showMoreSection('profile')" class="px-3 py-1.5 rounded-full bg-[#142D21] border border-[#4A634E]/50 text-[11px] font-medium text-[#F4F0E6]">
+          <span id="header-user-short">Elisa</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-5 pb-28">
+
+    <!-- ==================== TAB 1: INÍCIO (PAINEL) ==================== -->
+    <section id="tab-home" class="space-y-5">
+      <div class="text-center py-1">
+        <p class="font-serif italic text-sm text-[#4A634E]">“Perseverai em oração.” <span class="not-italic text-[#C5A059] font-medium text-xs">— Colossenses 4:2</span></p>
+      </div>
+
+      <!-- Main Balance Card -->
+      <div class="rounded-3xl bg-[#1B3B2B] text-[#FAF9F6] p-6 shadow-md relative overflow-hidden">
+        <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-[#4A634E]/30 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[11px] uppercase tracking-[0.2em] text-[#C5A059] font-semibold">Saldo de Oração</p>
+              <p id="dash-holder-name" class="text-sm text-[#F4F0E6]/90 mt-0.5 font-medium">Elisa Chiarotti</p>
+            </div>
+            <span id="dash-account-num" class="px-2.5 py-1 rounded-full bg-[#142D21] border border-[#C5A059]/40 font-mono text-xs text-[#C5A059]">BO-000001</span>
+          </div>
+
+          <p id="dash-balance" class="font-serif text-3xl sm:text-4xl font-semibold mt-4 tracking-tight">8 horas e 0 minutos</p>
+          <p class="text-[11px] text-[#F4F0E6]/70 mt-1.5">Saldo livre • Sem teto ou limitação de tempo</p>
+          <button onclick="openBalanceModal()" class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#142D21]/80 border border-[#C5A059]/40 text-[11px] text-[#C5A059] font-medium active:scale-[0.97] transition">
+            Ajustar Saldo / Definir Livremente
+          </button>
+
+          <!-- Quick Actions -->
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            <button onclick="switchTab('timer')" class="py-3 px-4 rounded-2xl bg-[#C5A059] text-[#142D21] font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/></svg>
+              Cronômetro
+            </button>
+            <button onclick="switchTab('deposit')" class="py-3 px-4 rounded-2xl bg-[#4A634E] text-[#FAF9F6] font-medium text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+              Depositar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 border border-[#E5DEC9] text-center shadow-xs">
+          <p id="dash-deposit-count" class="font-serif text-xl font-semibold text-[#1B3B2B]">8</p>
+          <p class="text-[10px] uppercase tracking-wider text-[#6B826E] mt-0.5">Depósitos</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-[#E5DEC9] text-center shadow-xs">
+          <p id="dash-days-count" class="font-serif text-xl font-semibold text-[#1B3B2B]">8</p>
+          <p class="text-[10px] uppercase tracking-wider text-[#6B826E] mt-0.5">Dias</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-[#E5DEC9] text-center shadow-xs">
+          <p id="dash-constancy" class="font-serif text-sm font-semibold text-[#1B3B2B] leading-tight pt-1">Perseverante</p>
+          <p class="text-[10px] uppercase tracking-wider text-[#6B826E] mt-0.5">Constância</p>
+        </div>
+      </div>
+
+      <!-- Recent Deposits -->
+      <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-serif text-lg font-semibold text-[#1B3B2B]">Últimos Depósitos</h2>
+          <button onclick="switchTab('statement')" class="text-xs font-medium text-[#C5A059] hover:underline">Ver extrato</button>
+        </div>
+        <div id="dash-recent-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DEPOSITAR ==================== -->
+    <section id="tab-deposit" class="hidden space-y-5">
+      <div>
+        <h2 class="font-serif text-2xl font-semibold text-[#1B3B2B]">Novo Depósito</h2>
+        <p class="text-xs text-[#4A634E] mt-0.5">Registre orações de hoje ou datas retroativas.</p>
+      </div>
+
+      <div class="flex gap-2 p-1 bg-[#F4F0E6] rounded-2xl">
+        <button id="mode-manual-btn" onclick="setDepositMode('manual')" class="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#1B3B2B] text-white transition">Manual</button>
+        <button id="mode-retro-btn" onclick="setDepositMode('retroativo')" class="flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#4A634E] transition">Retroativo</button>
+      </div>
+
+      <form id="deposit-form" onsubmit="handleDepositSubmit(event)" class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Horas</label>
+            <input id="dep-hours" type="number" min="0" value="1" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3.5 text-base font-medium focus:outline-none focus:ring-2 focus:ring-[#4A634E]" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Minutos</label>
+            <input id="dep-minutes" type="number" min="0" max="59" value="0" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3.5 text-base font-medium focus:outline-none focus:ring-2 focus:ring-[#4A634E]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Data da Oração *</label>
+            <input id="dep-date" type="date" required class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A634E]" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Horário (opcional)</label>
+            <input id="dep-time" type="time" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A634E]" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Categoria</label>
+          <select id="dep-category" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A634E]"></select>
+        </div>
+
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Observação pessoal (privada)</label>
+          <textarea id="dep-note" rows="3" placeholder="Ex.: Gratidão pela semana e intercessão pela família..." class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A634E]"></textarea>
+        </div>
+
+        <p class="text-[11px] text-[#6B826E] bg-[#FAF9F6] p-3 rounded-2xl border border-[#F4F0E6]">
+          A data original da oração será preservada separadamente da data/hora real do lançamento.
+        </p>
+
+        <button type="submit" class="w-full py-4 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] font-semibold text-sm active:scale-[0.98] transition shadow-sm">
+          Confirmar Depósito
+        </button>
+      </form>
+    </section>
+
+    <!-- ==================== TAB 3: CRONÔMETRO ==================== -->
+    <section id="tab-timer" class="hidden space-y-5 text-center">
+      <div>
+        <h2 class="font-serif text-2xl font-semibold text-[#1B3B2B]">Cronômetro</h2>
+        <p class="text-xs text-[#4A634E] mt-0.5">Modo automático em segundo plano ou registro manual do período.</p>
+      </div>
+
+      <!-- Mode Switcher: Automático vs Manual -->
+      <div class="flex gap-2 p-1 bg-[#F4F0E6] rounded-2xl">
+        <button id="timer-mode-auto" onclick="setTimerScreenMode('auto')" class="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#1B3B2B] text-white transition">Automático</button>
+        <button id="timer-mode-manual" onclick="setTimerScreenMode('manual')" class="flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#4A634E] transition">Manual</button>
+      </div>
+
+      <!-- Auto Timer Card -->
+      <div id="timer-auto-card" class="bg-white rounded-3xl p-7 border border-[#E5DEC9] shadow-xs">
+        <div class="w-56 h-56 mx-auto rounded-full bg-[#FAF9F6] border-4 border-[#F4F0E6] flex flex-col items-center justify-center relative">
+          <div id="timer-ring" class="absolute inset-0 rounded-full border-4 border-[#C5A059]/40 transition-all"></div>
+          <span id="timer-display" class="font-mono text-4xl font-semibold text-[#1B3B2B] tracking-tight">00:00:00</span>
+          <span id="timer-status" class="text-[11px] uppercase tracking-[0.2em] text-[#6B826E] mt-2">Pronto</span>
+        </div>
+
+        <div class="mt-7 flex flex-col gap-3">
+          <button id="timer-btn-start" onclick="startTimer()" class="w-full py-4 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] font-semibold text-base active:scale-[0.98] transition">
+            Iniciar Oração
+          </button>
+          <button id="timer-btn-pause" onclick="pauseTimer()" class="hidden w-full py-4 rounded-2xl bg-[#4A634E] text-[#FAF9F6] font-semibold text-base active:scale-[0.98] transition">
+            Pausar
+          </button>
+          <div id="timer-secondary-actions" class="hidden grid grid-cols-2 gap-3">
+            <button onclick="openTimerModal()" class="py-3.5 rounded-2xl bg-[#C5A059] text-[#142D21] font-semibold text-sm active:scale-[0.98] transition">
+              Finalizar & Depositar
+            </button>
+            <button onclick="resetTimer()" class="py-3.5 rounded-2xl bg-[#F4F0E6] text-[#4A634E] font-medium text-sm active:scale-[0.98] transition">
+              Zerar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Manual Period Form inside Timer Tab -->
+      <form id="timer-manual-card" onsubmit="handleQuickManualSubmit(event)" class="hidden bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-4 text-left">
+        <p class="text-xs text-[#4A634E]">Informe manualmente o período que você orou (inclusive datas retroativas):</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Horas</label>
+            <input id="tm-hours" type="number" min="0" value="0" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-base font-medium" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Minutos</label>
+            <input id="tm-minutes" type="number" min="0" max="59" value="30" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-base font-medium" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Data da Oração *</label>
+            <input id="tm-date" type="date" required class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-3 py-3 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-[#4A634E]">Horário (opcional)</label>
+            <input id="tm-time" type="time" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-3 py-3 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Categoria</label>
+          <select id="tm-category" class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm"></select>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#4A634E]">Observação pessoal (opcional)</label>
+          <input id="tm-note" type="text" placeholder="Ex.: Oração da manhã..." class="mt-1 w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] font-semibold text-sm active:scale-[0.98] transition">
+          Registrar Período no Extrato
+        </button>
+      </form>
+
+      <!-- Integrated Ambient Music Player (Web Audio API - 100% Offline) -->
+      <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs text-left space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-[#1B3B2B] flex items-center gap-1.5">
+              <span class="text-[#C5A059]">♪</span> Fundo Musical de Oração
+            </p>
+            <p class="text-[11px] text-[#6B826E]">Áudio ambiente gerado no aparelho (funciona offline).</p>
+          </div>
+          <button type="button" id="audio-play-btn" onclick="toggleAudioPlay()" class="px-4 py-2 rounded-xl bg-[#F4F0E6] text-[#1B3B2B] text-xs font-semibold active:scale-[0.97] transition">
+            Tocar
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="selectAudioTrack('none')" id="track-none" class="py-2.5 px-3 rounded-2xl text-xs font-medium border border-[#1B3B2B] bg-[#1B3B2B] text-white transition">Silencioso</button>
+          <button type="button" onclick="selectAudioTrack('piano')" id="track-piano" class="py-2.5 px-3 rounded-2xl text-xs font-medium border border-[#E5DEC9] bg-[#FAF9F6] text-[#4A634E] transition">Piano / Pad</button>
+          <button type="button" onclick="selectAudioTrack('rain')" id="track-rain" class="py-2.5 px-3 rounded-2xl text-xs font-medium border border-[#E5DEC9] bg-[#FAF9F6] text-[#4A634E] transition">Chuva Tranquila</button>
+          <button type="button" onclick="selectAudioTrack('nature')" id="track-nature" class="py-2.5 px-3 rounded-2xl text-xs font-medium border border-[#E5DEC9] bg-[#FAF9F6] text-[#4A634E] transition">Natureza / Vento</button>
+        </div>
+
+        <div class="flex items-center gap-3 pt-1">
+          <span class="text-[11px] text-[#6B826E]">Volume</span>
+          <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.35" oninput="updateAudioVolume(this.value)" class="flex-1 accent-[#1B3B2B]" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: EXTRATO ==================== -->
+    <section id="tab-statement" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-2xl font-semibold text-[#1B3B2B]">Extrato</h2>
+          <p id="statement-summary" class="text-xs text-[#4A634E]">BO-000001 • 8 horas e 0 minutos</p>
+        </div>
+        <button onclick="window.print()" class="no-print px-3.5 py-2.5 rounded-2xl bg-[#1B3B2B] text-[#FAF9F6] text-xs font-medium flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-[#C5A059]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"/></svg>
+          PDF
+        </button>
+      </div>
+
+      <!-- Filters -->
+      <div class="no-print bg-white rounded-2xl p-3 border border-[#E5DEC9] grid grid-cols-2 gap-2">
+        <select id="filter-category" onchange="renderStatement()" class="rounded-xl border border-[#DFD6C0] bg-[#FAF9F6] px-2.5 py-2 text-xs">
+          <option value="Todas">Todas categorias</option>
+        </select>
+        <select id="filter-modality" onchange="renderStatement()" class="rounded-xl border border-[#DFD6C0] bg-[#FAF9F6] px-2.5 py-2 text-xs">
+          <option value="Todas">Todas modalidades</option>
+          <option value="manual">Manual</option>
+          <option value="cronometro">Cronômetro</option>
+          <option value="retroativo">Retroativo</option>
+        </select>
+        <input id="filter-month" type="month" onchange="renderStatement()" class="col-span-2 rounded-xl border border-[#DFD6C0] bg-[#FAF9F6] px-3 py-2 text-xs" />
+      </div>
+
+      <div id="statement-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 5: MAIS (MENU) ==================== -->
+    <section id="tab-more" class="hidden space-y-5">
+      <div>
+        <h2 class="font-serif text-2xl font-semibold text-[#1B3B2B]">Menu</h2>
+        <p class="text-xs text-[#4A634E] mt-0.5">Calendário, igreja, regras, perfil e administração.</p>
+      </div>
+
+      <!-- Menu Pills -->
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <button onclick="showMoreSection('calendar')" id="more-pill-calendar" class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#1B3B2B] text-white">Calendário</button>
+        <button onclick="showMoreSection('church')" id="more-pill-church" class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#F4F0E6] text-[#4A634E]">Igreja</button>
+        <button onclick="showMoreSection('profile')" id="more-pill-profile" class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#F4F0E6] text-[#4A634E]">Perfil & Regras</button>
+        <button onclick="showMoreSection('admin')" id="more-pill-admin" class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#F4F0E6] text-[#4A634E]">Administração</button>
+        <button onclick="showMoreSection('auth')" id="more-pill-auth" class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#F4F0E6] text-[#4A634E]">Contas</button>
+      </div>
+
+      <!-- SUB: Calendário -->
+      <div id="more-calendar" class="space-y-4">
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <h3 id="cal-month-label" class="font-serif text-lg font-semibold capitalize text-[#1B3B2B]">dezembro de 2026</h3>
+            <div class="flex gap-2">
+              <button onclick="changeCalendarMonth(-1)" class="p-2 rounded-xl bg-[#F4F0E6] text-[#1B3B2B]">‹</button>
+              <button onclick="changeCalendarMonth(1)" class="p-2 rounded-xl bg-[#F4F0E6] text-[#1B3B2B]">›</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[#6B826E] mb-2">
+            <div>D</div><div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1.5"></div>
+          <p class="text-[11px] text-[#6B826E] mt-4 text-center italic">
+            A ausência de registro em um dia não representa ausência de oração.
+          </p>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs text-[#6B826E]">Total no mês</span>
+            <strong id="cal-month-total" class="text-sm text-[#1B3B2B]">8h</strong>
+          </div>
+          <div class="pt-3 border-t border-[#F4F0E6]">
+            <p id="cal-selected-label" class="text-xs font-semibold text-[#4A634E]">28/12/2026</p>
+            <div id="cal-selected-list" class="mt-2 space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB: Igreja -->
+      <div id="more-church" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-3">
+          <p class="text-[11px] uppercase tracking-wider text-[#C5A059] font-semibold">Vínculo Institucional</p>
+          <p id="church-status-text" class="font-serif text-lg font-semibold text-[#1B3B2B]">Conta Independente</p>
+          <p class="text-xs text-[#6B826E]">Você é sempre o titular exclusivo da sua conta. A igreja não acessa notas pessoais.</p>
+          <form onsubmit="handleChurchLink(event)" class="flex gap-2 pt-2">
+            <input id="church-code-input" type="text" placeholder="Código (ex.: IGREJA-GRACA)" class="flex-1 rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-3 py-2.5 text-sm" />
+            <button type="submit" class="px-4 py-2.5 rounded-2xl bg-[#1B3B2B] text-white text-xs font-semibold">Vincular</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-[#C5A059]/50 shadow-xs space-y-3">
+          <h3 class="font-serif text-lg font-semibold text-[#1B3B2B]">Painel da Igreja</h3>
+          <p class="text-xs text-[#6B826E]">Gestão de vínculos com privacidade dos registros individuais.</p>
+          <div id="church-members-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- SUB: Perfil & 10 Regras -->
+      <div id="more-profile" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-2">
+          <p class="text-xs text-[#6B826E]">Titular</p>
+          <p id="prof-name" class="font-serif text-xl font-semibold text-[#1B3B2B]">Elisa Chiarotti</p>
+          <p id="prof-details" class="text-xs font-mono text-[#C5A059]">BO-000001 • (11) 99999-0001</p>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs">
+          <h3 class="font-serif text-lg font-semibold text-[#1B3B2B] mb-3">As 10 Regras do Banco de Oração</h3>
+          <ol id="rules-list" class="space-y-2 text-xs text-[#1B3B2B]"></ol>
+        </div>
+      </div>
+
+      <!-- SUB: Administração Geral -->
+      <div id="more-admin" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-3">
+          <h3 class="font-serif text-lg font-semibold text-[#1B3B2B]">Administração Geral</h3>
+          <p class="text-xs text-[#6B826E]">Resumo de contas e log de auditoria.</p>
+          <div id="admin-accounts-list" class="space-y-2"></div>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-3">
+          <h3 class="font-serif text-base font-semibold text-[#1B3B2B]">Histórico de Auditoria</h3>
+          <div id="admin-logs-list" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+
+      <!-- SUB: Abrir Nova Conta / Trocar Conta -->
+      <div id="more-auth" class="hidden space-y-4">
+        <form onsubmit="handleCreateAccount(event)" class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-3">
+          <h3 class="font-serif text-lg font-semibold text-[#1B3B2B]">Abrir Nova Conta</h3>
+          <input id="reg-name" type="text" required placeholder="Nome completo" class="w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm" />
+          <input id="reg-phone" type="tel" required placeholder="Telefone com DDD" class="w-full rounded-2xl border border-[#DFD6C0] bg-[#FAF9F6] px-4 py-3 text-sm" />
+          <button type="submit" class="w-full py-3 rounded-2xl bg-[#1B3B2B] text-white text-sm font-semibold">Criar Conta (Verificação SMS)</button>
+        </form>
+        <div class="bg-white rounded-3xl p-5 border border-[#E5DEC9] shadow-xs space-y-2">
+          <p class="text-xs font-semibold text-[#4A634E]">Trocar Conta Ativa</p>
+          <div id="switch-account-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom Mobile Navigation -->
+  <nav class="no-print fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5DEC9] safe-bottom">
+    <div class="max-w-lg mx-auto grid grid-cols-5 px-1 pt-2 pb-1">
+      <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-0.5 py-1 text-[#1B3B2B] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955a1.126 1.126 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75"/></svg>
+        <span class="text-[10px]">Início</span>
+      </button>
+      <button onclick="switchTab('deposit')" id="nav-deposit" class="flex flex-col items-center gap-0.5 py-1 text-[#6B826E]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="text-[10px]">Depositar</span>
+      </button>
+      <button onclick="switchTab('timer')" id="nav-timer" class="flex flex-col items-center gap-0.5 py-1 text-[#6B826E]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="text-[10px]">Cronômetro</span>
+      </button>
+      <button onclick="switchTab('statement')" id="nav-statement" class="flex flex-col items-center gap-0.5 py-1 text-[#6B826E]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+        <span class="text-[10px]">Extrato</span>
+      </button>
+      <button onclick="switchTab('more')" id="nav-more" class="flex flex-col items-center gap-0.5 py-1 text-[#6B826E]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+        <span class="text-[10px]">Mais</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // ========================================================================
+    // STATE & DEFAULT HOMOLOGATION DATA
+    // ========================================================================
+    const STORAGE_KEY = 'banco_de_oracao_mobile_v1';
+    const TIMER_STORAGE_KEY = 'banco_de_oracao_timer_v1';
+
+    const CATEGORIES = [
+      'Adoração',
+      'Gratidão',
+      'Intercessão',
+      'Súplica',
+      'Confissão',
+      'Direção de Deus',
+      'Oração em família',
+      'Leitura e meditação bíblica acompanhada de oração',
+      'Outras'
+    ];
+
+    const RULES = [
+      'O saldo representa exclusivamente tempo de oração.',
+      'Não existe saque.',
+      'Não existe transferência entre usuários.',
+      'Não existe conversão financeira.',
+      'Todos os depósitos são acumulativos.',
+      'São permitidos lançamentos retroativos.',
+      'Cada usuário é responsável por seus registros.',
+      'Não estabelecer limites artificiais de tempo de oração.',
+      'Não criar classificações de espiritualidade.',
+      'Não utilizar os registros para constranger ou comparar pessoas.'
+    ];
+
+    const DEFAULT_STATE = {
+      activeAccountId: 'acc_bo_000001',
+      accounts: [
+        {
+          id: 'acc_bo_000001',
+          accountNumber: 'BO-000001',
+          name: 'Elisa Chiarotti',
+          phone: '(11) 99999-0001',
+          churchCode: null,
+          churchStatus: 'independente'
+        }
+      ],
+      deposits: ['2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28'].map((d, i) => ({
+        id: 'seed_' + (i + 1),
+        accountId: 'acc_bo_000001',
+        durationSeconds: 3600,
+        prayerDate: d,
+        prayerTime: '06:30',
+        category: i % 2 === 0 ? 'Adoração' : 'Intercessão',
+        note: `Depósito inicial de homologação — Dia ${i + 1}`,
+        modality: 'retroativo',
+        createdAt: '2026-12-28T10:00:00.000Z'
+      })),
+      auditLogs: [
+        {
+          timestamp: '2026-12-28T10:00:00.000Z',
+          action: 'INICIALIZACAO',
+          details: 'Conta de homologação BO-000001 (Elisa Chiarotti) carregada com 8h.'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let depositMode = 'manual';
+    let calYear = 2026;
+    let calMonth = 11; // Dec
+    let calSelectedDate = '2026-12-28';
+
+    // Timer state
+    let timerInterval = null;
+    let timerElapsed = 0;
+    let timerRunning = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function getActiveAccount() {
+      return state.accounts.find(a => a.id === state.activeAccountId) || state.accounts[0];
+    }
+
+    function getUserDeposits() {
+      const acc = getActiveAccount();
+      return state.deposits
+        .filter(d => d.accountId === acc.id)
+        .sort((a, b) => a.prayerDate.localeCompare(b.prayerDate) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+    }
+
+    // ========================================================================
+    // FORMATTERS
+    // ========================================================================
+    function fmtHoursMinutes(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return `${h} ${h === 1 ? 'hora' : 'horas'} e ${m} ${m === 1 ? 'minuto' : 'minutos'}`;
+    }
+    function fmtCompact(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      if (h === 0) return `${m} min`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${m}m`;
+    }
+    function fmtChrono(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
+        .map(v => String(v).padStart(2, '0')).join(':');
+    }
+    function fmtDateBR(iso) {
+      if (!iso) return '-';
+      const p = iso.split('T')[0].split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    }
+    function fmtDateTimeBR(iso) {
+      try {
+        return new Date(iso).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+      } catch { return iso; }
+    }
+    function todayISO() {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    }
+
+    // ========================================================================
+    // TOAST & CONFIRM
+    // ========================================================================
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-800' : type === 'info' ? 'bg-[#4A634E]' : 'bg-[#1B3B2B]';
+      el.className = `${bg} text-[#FAF9F6] px-4 py-3 rounded-2xl shadow-lg text-xs font-medium border border-[#C5A059]/40 transition-all`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3800);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      document.getElementById('confirm-cancel').onclick = () => modal.classList.add('hidden');
+      document.getElementById('confirm-ok').onclick = () => {
+        modal.classList.add('hidden');
+        onOk();
+      };
+    }
+
+    // ========================================================================
+    // NAVIGATION
+    // ========================================================================
+    function switchTab(tab) {
+      ['home','deposit','timer','statement','more'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById('nav-' + t);
+        if (t === tab) {
+          nav.classList.add('text-[#1B3B2B]', 'font-semibold');
+          nav.classList.remove('text-[#6B826E]');
+        } else {
+          nav.classList.remove('text-[#1B3B2B]', 'font-semibold');
+          nav.classList.add('text-[#6B826E]');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+
+    function showMoreSection(sec) {
+      ['calendar','church','profile','admin','auth'].forEach(s => {
+        document.getElementById('more-' + s).classList.toggle('hidden', s !== sec);
+        const pill = document.getElementById('more-pill-' + s);
+        if (s === sec) {
+          pill.className = 'shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#1B3B2B] text-white';
+        } else {
+          pill.className = 'shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-[#F4F0E6] text-[#4A634E]';
+        }
+      });
+      renderAll();
+    }
+
+    // ========================================================================
+    // DEPOSIT LOGIC
+    // ========================================================================
+    function setDepositMode(mode) {
+      depositMode = mode;
+      document.getElementById('mode-manual-btn').className = mode === 'manual'
+        ? 'flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#1B3B2B] text-white transition'
+        : 'flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#4A634E] transition';
+      document.getElementById('mode-retro-btn').className = mode === 'retroativo'
+        ? 'flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#1B3B2B] text-white transition'
+        : 'flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#4A634E] transition';
+    }
+
+    function handleDepositSubmit(e) {
+      e.preventDefault();
+      const h = Math.max(0, Number(document.getElementById('dep-hours').value || 0));
+      const m = Math.max(0, Number(document.getElementById('dep-minutes').value || 0));
+      const secs = h * 3600 + m * 60;
+      if (secs <= 0) {
+        showToast('Informe pelo menos 1 minuto de oração.', 'error');
+        return;
+      }
+      const pDate = document.getElementById('dep-date').value || todayISO();
+      const pTime = document.getElementById('dep-time').value || '';
+      const cat = document.getElementById('dep-category').value;
+      const note = document.getElementById('dep-note').value.trim();
+      const modality = (pDate < todayISO() || depositMode === 'retroativo') ? 'retroativo' : 'manual';
+
+      const acc = getActiveAccount();
+      state.deposits.push({
+        id: 'dep_' + Date.now(),
+        accountId: acc.id,
+        durationSeconds: secs,
+        prayerDate: pDate,
+        prayerTime: pTime,
+        category: cat,
+        note,
+        modality,
+        createdAt: new Date().toISOString()
+      });
+      state.auditLogs.unshift({
+        timestamp: new Date().toISOString(),
+        action: 'NOVO_DEPOSITO',
+        details: `${acc.accountNumber}: +${fmtCompact(secs)} (${modality}) em ${fmtDateBR(pDate)}.`
+      });
+      saveState();
+      document.getElementById('dep-note').value = '';
+      showToast(`Depósito confirmado: +${fmtHoursMinutes(secs)}!`);
+      switchTab('home');
+    }
+
+    // ========================================================================
+    // TIMER LOGIC (WITH LOCALSTORAGE RECOVERY)
+    // ========================================================================
+    let timerStartedAtMs = null;
+
+    function setTimerScreenMode(mode) {
+      const isAuto = mode === 'auto';
+      document.getElementById('timer-auto-card').classList.toggle('hidden', !isAuto);
+      document.getElementById('timer-manual-card').classList.toggle('hidden', isAuto);
+      document.getElementById('timer-mode-auto').className = isAuto
+        ? 'flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#1B3B2B] text-white transition'
+        : 'flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#4A634E] transition';
+      document.getElementById('timer-mode-manual').className = !isAuto
+        ? 'flex-1 py-2.5 rounded-xl text-xs font-semibold bg-[#1B3B2B] text-white transition'
+        : 'flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#4A634E] transition';
+    }
+
+    function handleQuickManualSubmit(e) {
+      e.preventDefault();
+      const h = Math.max(0, Number(document.getElementById('tm-hours').value || 0));
+      const m = Math.max(0, Number(document.getElementById('tm-minutes').value || 0));
+      const secs = h * 3600 + m * 60;
+      if (secs <= 0) {
+        showToast('Informe pelo menos 1 minuto de oração.', 'error');
+        return;
+      }
+      const pDate = document.getElementById('tm-date').value || todayISO();
+      const pTime = document.getElementById('tm-time').value || '';
+      const cat = document.getElementById('tm-category').value;
+      const note = document.getElementById('tm-note').value.trim();
+      const modality = pDate < todayISO() ? 'retroativo' : 'manual';
+      const acc = getActiveAccount();
+
+      state.deposits.push({
+        id: 'dep_' + Date.now(),
+        accountId: acc.id,
+        durationSeconds: secs,
+        prayerDate: pDate,
+        prayerTime: pTime,
+        category: cat,
+        note,
+        modality,
+        createdAt: new Date().toISOString()
+      });
+      state.auditLogs.unshift({
+        timestamp: new Date().toISOString(),
+        action: 'NOVO_DEPOSITO',
+        details: `${acc.accountNumber}: +${fmtCompact(secs)} (${modality}) em ${fmtDateBR(pDate)}.`
+      });
+      saveState();
+      document.getElementById('tm-note').value = '';
+      showToast(`Período registrado: +${fmtHoursMinutes(secs)}!`);
+      switchTab('home');
+    }
+
+    function saveTimerState() {
+      try {
+        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({
+          elapsed: timerElapsed,
+          running: timerRunning,
+          startedAtMs: timerStartedAtMs
+        }));
+      } catch (e) {}
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = fmtChrono(timerElapsed);
+      document.getElementById('timer-status').textContent = timerRunning ? 'Em oração' : (timerElapsed > 0 ? 'Pausado' : 'Pronto');
+      document.getElementById('timer-btn-start').classList.toggle('hidden', timerRunning);
+      document.getElementById('timer-btn-start').textContent = timerElapsed > 0 ? 'Retomar Oração' : 'Iniciar Oração';
+      document.getElementById('timer-btn-pause').classList.toggle('hidden', !timerRunning);
+      document.getElementById('timer-secondary-actions').classList.toggle('hidden', timerElapsed === 0);
+      document.getElementById('header-timer-dot').classList.toggle('hidden', !timerRunning);
+      document.getElementById('timer-ring').classList.toggle('animate-pulse', timerRunning);
+    }
+
+    function startTimer() {
+      if (timerRunning) return;
+      timerRunning = true;
+      timerStartedAtMs = Date.now() - timerElapsed * 1000;
+      timerInterval = setInterval(() => {
+        timerElapsed = Math.floor((Date.now() - timerStartedAtMs) / 1000);
+        updateTimerUI();
+        saveTimerState();
+      }, 1000);
+      updateTimerUI();
+      saveTimerState();
+    }
+
+    function pauseTimer() {
+      timerRunning = false;
+      timerStartedAtMs = null;
+      if (timerInterval) clearInterval(timerInterval);
+      updateTimerUI();
+      saveTimerState();
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      timerElapsed = 0;
+      localStorage.removeItem(TIMER_STORAGE_KEY);
+      updateTimerUI();
+      showToast('Cronômetro zerado.', 'info');
+    }
+
+    function openTimerModal() {
+      pauseTimer();
+      document.getElementById('timer-modal-time').textContent = `${fmtChrono(timerElapsed)} (${fmtHoursMinutes(Math.max(60, timerElapsed))})`;
+      document.getElementById('timer-modal').classList.remove('hidden');
+    }
+
+    function closeTimerModal() {
+      document.getElementById('timer-modal').classList.add('hidden');
+    }
+
+    function confirmTimerDeposit() {
+      const acc = getActiveAccount();
+      const secs = Math.max(60, timerElapsed);
+      const cat = document.getElementById('timer-modal-category').value;
+      const note = document.getElementById('timer-modal-note').value.trim();
+      state.deposits.push({
+        id: 'dep_' + Date.now(),
+        accountId: acc.id,
+        durationSeconds: secs,
+        prayerDate: todayISO(),
+        prayerTime: new Date().toTimeString().slice(0,5),
+        category: cat,
+        note,
+        modality: 'cronometro',
+        createdAt: new Date().toISOString()
+      });
+      state.auditLogs.unshift({
+        timestamp: new Date().toISOString(),
+        action: 'DEPOSITO_CRONOMETRO',
+        details: `${acc.accountNumber}: +${fmtCompact(secs)} via cronômetro.`
+      });
+      saveState();
+      closeTimerModal();
+      document.getElementById('timer-modal-note').value = '';
+      timerElapsed = 0;
+      localStorage.removeItem(TIMER_STORAGE_KEY);
+      updateTimerUI();
+      showToast(`Oração depositada: +${fmtHoursMinutes(secs)}!`);
+      switchTab('home');
+    }
+
+    // ========================================================================
+    // FREE BALANCE ADJUSTMENT (SALDO LIVRE)
+    // ========================================================================
+    function openBalanceModal() {
+      const userDeps = getUserDeposits();
+      const totalSec = userDeps.reduce((s, d) => s + Number(d.durationSeconds || 0), 0);
+      document.getElementById('free-bal-hours').value = Math.floor(totalSec / 3600);
+      document.getElementById('free-bal-minutes').value = Math.floor((totalSec % 3600) / 60);
+      document.getElementById('balance-modal').classList.remove('hidden');
+    }
+
+    function closeBalanceModal() {
+      document.getElementById('balance-modal').classList.add('hidden');
+    }
+
+    function applyFreeBalance() {
+      const h = Math.max(0, Number(document.getElementById('free-bal-hours').value || 0));
+      const m = Math.max(0, Math.min(59, Number(document.getElementById('free-bal-minutes').value || 0)));
+      const desiredSec = h * 3600 + m * 60;
+      const acc = getActiveAccount();
+
+      // Replace current account deposits with a single free-balance adjustment entry
+      state.deposits = state.deposits.filter(d => d.accountId !== acc.id);
+      if (desiredSec > 0) {
+        state.deposits.push({
+          id: 'dep_free_' + Date.now(),
+          accountId: acc.id,
+          durationSeconds: desiredSec,
+          prayerDate: todayISO(),
+          prayerTime: new Date().toTimeString().slice(0,5),
+          category: 'Outras',
+          note: 'Ajuste livre de saldo definido pelo titular.',
+          modality: 'manual',
+          createdAt: new Date().toISOString()
+        });
+      }
+      state.auditLogs.unshift({
+        timestamp: new Date().toISOString(),
+        action: 'AJUSTE_SALDO_LIVRE',
+        details: `${acc.accountNumber}: saldo definido livremente para ${fmtHoursMinutes(desiredSec)}.`
+      });
+      saveState();
+      closeBalanceModal();
+      renderAll();
+      showToast(`Saldo ajustado livremente para ${fmtHoursMinutes(desiredSec)}!`);
+    }
+
+    function clearAccountHistory() {
+      const acc = getActiveAccount();
+      openConfirm('Limpar Histórico de Teste', 'Deseja zerar todos os depósitos desta conta para começar do zero?', () => {
+        state.deposits = state.deposits.filter(d => d.accountId !== acc.id);
+        state.auditLogs.unshift({
+          timestamp: new Date().toISOString(),
+          action: 'LIMPEZA_HISTORICO',
+          details: `${acc.accountNumber}: histórico de teste limpo (saldo zerado).`
+        });
+        saveState();
+        closeBalanceModal();
+        renderAll();
+        showToast('Histórico limpo. Você está começando livre do zero!', 'info');
+      });
+    }
+
+    // ========================================================================
+    // INTEGRATED AMBIENT MUSIC PLAYER (WEB AUDIO API - 100% OFFLINE)
+    // ========================================================================
+    let audioCtx = null;
+    let audioMasterGain = null;
+    let audioTrack = 'none';
+    let audioPlaying = false;
+    let audioStopFn = null;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        audioMasterGain = audioCtx.createGain();
+        audioMasterGain.gain.value = Number(document.getElementById('audio-volume').value || 0.35);
+        audioMasterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function stopCurrentSound() {
+      if (audioStopFn) {
+        try { audioStopFn(); } catch (e) {}
+        audioStopFn = null;
+      }
+      audioPlaying = false;
+      updateAudioUI();
+    }
+
+    function updateAudioVolume(val) {
+      if (audioMasterGain && audioCtx) {
+        audioMasterGain.gain.setTargetAtTime(Number(val), audioCtx.currentTime, 0.05);
+      }
+    }
+
+    function updateAudioUI() {
+      ['none','piano','rain','nature'].forEach(t => {
+        const btn = document.getElementById('track-' + t);
+        if (!btn) return;
+        btn.className = t === audioTrack
+          ? 'py-2.5 px-3 rounded-2xl text-xs font-medium border border-[#1B3B2B] bg-[#1B3B2B] text-white transition'
+          : 'py-2.5 px-3 rounded-2xl text-xs font-medium border border-[#E5DEC9] bg-[#FAF9F6] text-[#4A634E] transition';
+      });
+      const playBtn = document.getElementById('audio-play-btn');
+      if (playBtn) playBtn.textContent = audioPlaying ? 'Pausar' : 'Tocar';
+      const miniBtn = document.getElementById('mini-audio-btn');
+      const miniLabel = document.getElementById('mini-audio-label');
+      if (miniBtn && miniLabel) {
+        const showMini = audioTrack !== 'none';
+        miniBtn.classList.toggle('hidden', !showMini);
+        const names = { piano: 'Piano', rain: 'Chuva', nature: 'Natureza' };
+        miniLabel.textContent = audioPlaying ? (names[audioTrack] || 'Som') : 'Pausado';
+      }
+    }
+
+    function selectAudioTrack(track) {
+      audioTrack = track;
+      if (track === 'none') {
+        stopCurrentSound();
+        return;
+      }
+      startSelectedSound();
+    }
+
+    function toggleAudioPlay() {
+      if (audioTrack === 'none') {
+        selectAudioTrack('piano');
+        return;
+      }
+      if (audioPlaying) {
+        stopCurrentSound();
+      } else {
+        startSelectedSound();
+      }
+    }
+
+    function startSelectedSound() {
+      stopCurrentSound();
+      ensureAudioContext();
+      if (audioTrack === 'piano') {
+        // Slow celestial pad / soft piano chords
+        const chords = [
+          [261.63, 329.63, 392.00], // C major
+          [220.00, 261.63, 329.63], // A minor
+          [174.61, 220.00, 261.63], // F major
+          [196.00, 246.94, 293.66]  // G major
+        ];
+        let step = 0;
+        const oscs = [];
+        const playChord = () => {
+          const chord = chords[step % chords.length];
+          step++;
+          const now = audioCtx.currentTime;
+          chord.forEach(freq => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.18, now + 1.4);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 5.2);
+            osc.connect(g);
+            g.connect(audioMasterGain);
+            osc.start(now);
+            osc.stop(now + 5.4);
+            oscs.push(osc);
+          });
+        };
+        playChord();
+        const id = setInterval(playChord, 5000);
+        audioStopFn = () => {
+          clearInterval(id);
+          oscs.forEach(o => { try { o.stop(); } catch (e) {} });
+        };
+      } else if (audioTrack === 'rain') {
+        // Filtered soft pink-ish noise
+        const bufferSize = 2 * audioCtx.sampleRate;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          data[i] = (b0 + b1 + b2 + white * 0.02) * 0.5;
+        }
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 950;
+        source.connect(filter);
+        filter.connect(audioMasterGain);
+        source.start();
+        audioStopFn = () => { try { source.stop(); } catch (e) {} };
+      } else if (audioTrack === 'nature') {
+        // Calm wind / nature modulated lowpass noise
+        const bufferSize = 2 * audioCtx.sampleRate;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = 0.14;
+        lfoGain.gain.value = 240;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        source.connect(filter);
+        filter.connect(audioMasterGain);
+        source.start();
+        lfo.start();
+        audioStopFn = () => {
+          try { source.stop(); } catch (e) {}
+          try { lfo.stop(); } catch (e) {}
+        };
+      }
+      audioPlaying = true;
+      updateAudioUI();
+    }
+
+    // ========================================================================
+    // RENDERING
+    // ========================================================================
+    function populateSelects() {
+      ['dep-category', 'timer-modal-category', 'edit-dep-category', 'tm-category'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+      });
+      const fCat = document.getElementById('filter-category');
+      fCat.innerHTML = '<option value="Todas">Todas categorias</option>' + CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+      document.getElementById('dep-date').value = todayISO();
+      const tmDate = document.getElementById('tm-date');
+      if (tmDate) tmDate.value = todayISO();
+      document.getElementById('rules-list').innerHTML = RULES.map((r, i) => `
+        <li class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-[#FAF9F6]">
+          <span class="w-5 h-5 rounded-full bg-[#1B3B2B] text-[#C5A059] text-[10px] font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+          <span>${r}</span>
+        </li>`).join('');
+    }
+
+    function renderAll() {
+      const acc = getActiveAccount();
+      const userDeps = getUserDeposits();
+      const totalSec = userDeps.reduce((s, d) => s + Number(d.durationSeconds || 0), 0);
+      const uniqueDays = new Set(userDeps.map(d => d.prayerDate)).size;
+
+      // Header
+      document.getElementById('header-account-badge').textContent = acc.accountNumber;
+      document.getElementById('header-user-short').textContent = acc.name.split(' ')[0];
+
+      // Dashboard
+      document.getElementById('dash-holder-name').textContent = acc.name;
+      document.getElementById('dash-account-num').textContent = acc.accountNumber;
+      document.getElementById('dash-balance').textContent = fmtHoursMinutes(totalSec);
+      document.getElementById('dash-deposit-count').textContent = userDeps.length;
+      document.getElementById('dash-days-count').textContent = uniqueDays;
+      document.getElementById('dash-constancy').textContent = uniqueDays >= 7 ? 'Perseverante' : 'Em início';
+
+      const recent = [...userDeps].reverse().slice(0, 5);
+      document.getElementById('dash-recent-list').innerHTML = recent.length === 0
+        ? '<p class="text-xs text-[#6B826E]">Nenhum depósito registrado ainda.</p>'
+        : recent.map(d => `
+          <div class="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#F4F0E6] flex items-center justify-between">
+            <div>
+              <p class="text-sm font-medium text-[#1B3B2B]">${d.category}</p>
+              <p class="text-[11px] text-[#6B826E]">${fmtDateBR(d.prayerDate)} • <span class="capitalize">${d.modality}</span></p>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-[#F4F0E6] text-xs font-semibold text-[#1B3B2B]">+${fmtCompact(d.durationSeconds)}</span>
+          </div>`).join('');
+
+      renderStatement();
+      renderCalendar();
+
+      // Profile & Church
+      document.getElementById('prof-name').textContent = acc.name;
+      document.getElementById('prof-details').textContent = `${acc.accountNumber} • ${acc.phone}`;
+      document.getElementById('church-status-text').textContent = acc.churchStatus === 'vinculado'
+        ? `Vinculado (${acc.churchCode})` : 'Conta Independente';
+
+      document.getElementById('church-members-list').innerHTML = state.accounts.map(a => `
+        <div class="p-3 rounded-2xl bg-[#FAF9F6] flex items-center justify-between text-xs">
+          <div><strong class="text-[#1B3B2B]">${a.name}</strong><p class="font-mono text-[#6B826E]">${a.accountNumber}</p></div>
+          <span class="px-2 py-0.5 rounded-full bg-[#F4F0E6] text-[#4A634E] capitalize">${a.churchStatus}</span>
+        </div>`).join('');
+
+      // Admin
+      document.getElementById('admin-accounts-list').innerHTML = state.accounts.map(a => `
+        <div class="p-3 rounded-2xl bg-[#FAF9F6] flex justify-between text-xs">
+          <strong>${a.name}</strong><span class="font-mono text-[#C5A059]">${a.accountNumber}</span>
+        </div>`).join('');
+      document.getElementById('admin-logs-list').innerHTML = state.auditLogs.map(l => `
+        <div class="p-2.5 rounded-xl bg-[#FAF9F6] border border-[#F4F0E6]">
+          <div class="flex justify-between font-semibold text-[#1B3B2B]"><span>${l.action}</span><span class="text-[#6B826E]">${fmtDateTimeBR(l.timestamp)}</span></div>
+          <p class="text-[#4A634E] mt-0.5">${l.details}</p>
+        </div>`).join('');
+
+      // Switch account list
+      document.getElementById('switch-account-list').innerHTML = state.accounts.map(a => `
+        <button onclick="switchAccount('${a.id}')" class="w-full p-3 rounded-2xl border text-left flex justify-between items-center text-xs ${a.id === acc.id ? 'bg-[#1B3B2B] text-white border-[#1B3B2B]' : 'bg-[#FAF9F6] text-[#1B3B2B] border-[#E5DEC9]'}">
+          <span><strong>${a.name}</strong></span>
+          <span class="font-mono">${a.accountNumber}</span>
+        </button>`).join('');
+    }
+
+    function renderStatement() {
+      const acc = getActiveAccount();
+      const userDeps = getUserDeposits();
+      let running = 0;
+      const enriched = userDeps.map(d => {
+        const prev = running;
+        running += Number(d.durationSeconds || 0);
+        return { ...d, prev, updated: running };
+      });
+      document.getElementById('statement-summary').textContent = `${acc.accountNumber} • ${fmtHoursMinutes(running)}`;
+
+      const fc = document.getElementById('filter-category').value;
+      const fm = document.getElementById('filter-modality').value;
+      const fMonth = document.getElementById('filter-month').value;
+
+      const filtered = enriched
+        .filter(r => fc === 'Todas' || r.category === fc)
+        .filter(r => fm === 'Todas' || r.modality === fm)
+        .filter(r => !fMonth || r.prayerDate.startsWith(fMonth))
+        .reverse();
+
+      document.getElementById('statement-list').innerHTML = filtered.length === 0
+        ? '<div class="bg-white rounded-3xl p-8 text-center text-xs text-[#6B826E] border border-[#E5DEC9]">Nenhum registro encontrado.</div>'
+        : filtered.map(r => `
+          <div class="print-card bg-white rounded-3xl p-4 border border-[#E5DEC9] shadow-xs space-y-2.5">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-sm font-semibold text-[#1B3B2B]">${r.category}</p>
+                <p class="text-[11px] text-[#6B826E]">Oração: <strong>${fmtDateBR(r.prayerDate)}</strong>${r.prayerTime ? ' às ' + r.prayerTime : ''}</p>
+                <p class="text-[10px] text-[#6B826E]">Lançamento: ${fmtDateTimeBR(r.createdAt)}</p>
+              </div>
+              <div class="text-right">
+                <span class="text-base font-bold text-[#1B3B2B]">+${fmtCompact(r.durationSeconds)}</span>
+                <p class="text-[10px] uppercase tracking-wider text-[#C5A059] font-semibold mt-0.5">${r.modality}</p>
+              </div>
+            </div>
+            ${r.note ? `<p class="text-xs text-[#4A634E] bg-[#FAF9F6] p-2.5 rounded-xl">${r.note}</p>` : ''}
+            <div class="flex items-center justify-between pt-2 border-t border-[#F4F0E6] text-[11px]">
+              <span class="text-[#6B826E]">Ant: ${fmtCompact(r.prev)} → <strong class="text-[#1B3B2B]">Saldo: ${fmtCompact(r.updated)}</strong></span>
+              <div class="no-print flex gap-3">
+                <button onclick="openEditModal('${r.id}')" class="text-[#4A634E] font-medium">Editar</button>
+                <button onclick="deleteDeposit('${r.id}')" class="text-red-700 font-medium">Excluir</button>
+              </div>
+            </div>
+          </div>`).join('');
+    }
+
+    function changeCalendarMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const dateObj = new Date(calYear, calMonth, 1);
+      document.getElementById('cal-month-label').textContent = dateObj.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      const firstDay = dateObj.getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const prefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+      const userDeps = getUserDeposits();
+
+      const monthSec = userDeps.filter(d => d.prayerDate.startsWith(prefix)).reduce((s, d) => s + Number(d.durationSeconds || 0), 0);
+      document.getElementById('cal-month-total').textContent = fmtHoursMinutes(monthSec);
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${prefix}-${String(d).padStart(2, '0')}`;
+        const has = userDeps.some(x => x.prayerDate === iso);
+        const sel = iso === calSelectedDate;
+        html += `<button onclick="calSelectedDate='${iso}'; renderCalendar();" class="aspect-square rounded-2xl text-xs flex flex-col items-center justify-center border transition ${sel ? 'bg-[#1B3B2B] text-white border-[#1B3B2B] font-bold' : has ? 'bg-[#F4F0E6] text-[#1B3B2B] border-[#C5A059] font-semibold' : 'bg-[#FAF9F6] text-[#6B826E] border-transparent'}">${d}${has ? `<span class="w-1 h-1 rounded-full mt-0.5 ${sel ? 'bg-[#C5A059]' : 'bg-[#4A634E]'}"></span>` : ''}</button>`;
+      }
+      document.getElementById('cal-grid').innerHTML = html;
+
+      document.getElementById('cal-selected-label').textContent = `Registros em ${fmtDateBR(calSelectedDate)}`;
+      const dayList = userDeps.filter(x => x.prayerDate === calSelectedDate);
+      document.getElementById('cal-selected-list').innerHTML = dayList.length === 0
+        ? '<p class="text-xs text-[#6B826E]">Sem registros neste dia.</p>'
+        : dayList.map(x => `<div class="p-2.5 rounded-xl bg-[#FAF9F6] flex justify-between text-xs"><span>${x.category}</span><strong>+${fmtCompact(x.durationSeconds)}</strong></div>`).join('');
+    }
+
+    // INIT
+    window.addEventListener('DOMContentLoaded', () => {
+      populateSelects();
+      try {
+        const savedTimer = JSON.parse(localStorage.getItem(TIMER_STORAGE_KEY) || 'null');
+        if (savedTimer && (savedTimer.elapsed > 0 || savedTimer.running)) {
+          if (savedTimer.running && savedTimer.startedAtMs) {
+            timerElapsed = Math.floor((Date.now() - savedTimer.startedAtMs) / 1000);
+            timerStartedAtMs = savedTimer.startedAtMs;
+            timerRunning = true;
+            timerInterval = setInterval(() => {
+              timerElapsed = Math.floor((Date.now() - timerStartedAtMs) / 1000);
+              updateTimerUI();
+              saveTimerState();
+            }, 1000);
+          } else {
+            timerElapsed = savedTimer.elapsed || 0;
+          }
+          showToast('Sessão anterior do cronômetro recuperada.', 'info');
+        }
+      } catch (e) {}
+      updateTimerUI();
+      updateAudioUI();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
+```
